@@ -299,19 +299,14 @@ pub fn main() anyerror!void {
                     if (rl.isKeyPressed(.enter) and !score_saved and player_name[0] != '\x00') {
                         gameState = .play;
                         resetButton.setBtnAction(true);
-                        var final_population = population;
-                        var tmp_player_name: [max_input_chars]u8 = undefined;
-                        var current_player_name: [max_input_chars]u8 = undefined;
-                        @memcpy(&current_player_name, &player_name);
                         std.mem.copyForwards(u8, &data, rl.loadFileData(highscores_file) catch &data);
                         for (0..number_of_highscores) |index| {
                             const result = std.mem.readInt(usize, data[index * @sizeOf(usize) + max_input_chars * index ..][0..@sizeOf(usize)], .native);
-                            @memcpy(&tmp_player_name, data[index * @sizeOf(usize) + max_input_chars * index + @sizeOf(usize) ..][0..max_input_chars]);
-                            if (final_population > result) {
-                                std.mem.writeInt(usize, data[index * @sizeOf(usize) + max_input_chars * index ..][0..@sizeOf(usize)], final_population, .native);
-                                @memcpy(data[index * @sizeOf(usize) + max_input_chars * index + @sizeOf(usize) ..][0..max_input_chars], &current_player_name);
-                                final_population = result;
-                                @memcpy(&current_player_name, &tmp_player_name);
+                            if (population > result) {
+                                @memmove(data[(index + 1) * @sizeOf(usize) + max_input_chars * (index + 1) ..], data[index * @sizeOf(usize) + max_input_chars * index .. data.len - (@sizeOf(usize) + max_input_chars)]);
+                                std.mem.writeInt(usize, data[index * @sizeOf(usize) + max_input_chars * index ..][0..@sizeOf(usize)], population, .native);
+                                @memcpy(data[index * @sizeOf(usize) + max_input_chars * index + @sizeOf(usize) ..][0..max_input_chars], &player_name);
+                                break;
                             }
                         }
                         score_saved = rl.saveFileData(highscores_file, &data);
