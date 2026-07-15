@@ -51,20 +51,20 @@ pub fn main() anyerror!void {
     rl.initWindow(screenWidth, screenHeight, "Game of Codilife");
     defer rl.closeWindow(); // Close window and OpenGL context
     //
-    const logoMenuTexture: rl.Texture2D = try rl.loadTexture("images/logo-big.png");
+    const logoMenuTexture: rl.Texture2D = try rl.loadTexture("resources/images/logo-big.png");
     defer rl.unloadTexture(logoMenuTexture);
-    const examplesTexture: rl.Texture2D = try rl.loadTexture("images/examples.png");
+    const examplesTexture: rl.Texture2D = try rl.loadTexture("resources/images/examples.png");
     defer rl.unloadTexture(examplesTexture);
 
     //--------------------PLAY BUTTONS------------------------------
 
-    const startButtonTexture: rl.Texture2D = try rl.loadTexture("images/start.png");
+    const startButtonTexture: rl.Texture2D = try rl.loadTexture("resources/images/start.png");
     defer rl.unloadTexture(startButtonTexture);
-    const speedButtonTexture: rl.Texture2D = try rl.loadTexture("images/speed.png");
+    const speedButtonTexture: rl.Texture2D = try rl.loadTexture("resources/images/speed.png");
     defer rl.unloadTexture(speedButtonTexture);
-    const resetButtonTexture: rl.Texture2D = try rl.loadTexture("images/reset.png");
+    const resetButtonTexture: rl.Texture2D = try rl.loadTexture("resources/images/reset.png");
     defer rl.unloadTexture(resetButtonTexture);
-    const backButtonTexture: rl.Texture2D = try rl.loadTexture("images/back.png");
+    const backButtonTexture: rl.Texture2D = try rl.loadTexture("resources/images/back.png");
     defer rl.unloadTexture(backButtonTexture);
     //TODO: Textures for buttons
     var startButton = Button{ .texture = startButtonTexture, .btnBounds = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
@@ -82,13 +82,13 @@ pub fn main() anyerror!void {
 
     // ---------------------MENU BUTTONS ---------------------
     //
-    const playButton: rl.Texture2D = try rl.loadTexture("images/play.png");
+    const playButton: rl.Texture2D = try rl.loadTexture("resources/images/play.png");
     defer rl.unloadTexture(playButton);
-    const scoresButton: rl.Texture2D = try rl.loadTexture("images/scores.png");
+    const scoresButton: rl.Texture2D = try rl.loadTexture("resources/images/scores.png");
     defer rl.unloadTexture(scoresButton);
-    const exitButton: rl.Texture2D = try rl.loadTexture("images/exit.png");
+    const exitButton: rl.Texture2D = try rl.loadTexture("resources/images/exit.png");
     defer rl.unloadTexture(exitButton);
-    const rulesButton: rl.Texture2D = try rl.loadTexture("images/rules.png");
+    const rulesButton: rl.Texture2D = try rl.loadTexture("resources/images/rules.png");
     defer rl.unloadTexture(rulesButton);
 
     const menuButtonsTextures = [_]rl.Texture2D{ playButton, rulesButton, scoresButton, exitButton };
@@ -103,7 +103,7 @@ pub fn main() anyerror!void {
     }
     // --------------------------------------------------
 
-    const image = try rl.loadImage("images/lime.png"); // Loaded in CPU memory (RAM)
+    const image = try rl.loadImage("resources/images/lime.png"); // Loaded in CPU memory (RAM)
     const texture = try rl.loadTextureFromImage(image); // Image converted to texture, GPU memory (VRAM)
     rl.unloadImage(image);
     defer rl.unloadTexture(texture); // Texture unloading
