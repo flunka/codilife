@@ -9,6 +9,7 @@ const MAX_INIIAL_POPULATION = 100;
 const FPS = 60;
 const NUM_FRAMES = 3;
 const max_input_chars = 10;
+const MAX_SOUNDS = 100;
 
 const ButtonType = enum {
     play,
@@ -47,6 +48,8 @@ pub fn main() anyerror!void {
     var gameSpeed = GameSpeed.normal;
     var exitWindow = false;
     const codiColor = rl.Color{ .r = 163, .g = 237, .b = 0, .a = 255 };
+    rl.initAudioDevice(); // Initialize audio device
+    defer rl.closeAudioDevice(); // Close audio device
 
     rl.initWindow(screenWidth, screenHeight, "Game of Codilife");
     defer rl.closeWindow(); // Close window and OpenGL context
@@ -55,6 +58,18 @@ pub fn main() anyerror!void {
     defer rl.unloadTexture(logoMenuTexture);
     const examplesTexture: rl.Texture2D = try rl.loadTexture("resources/images/examples.png");
     defer rl.unloadTexture(examplesTexture);
+    //---------------------------SOUND-------------------------------
+    var soundArray: [100]rl.Sound = undefined;
+    const clickSound = try rl.loadSound("resources/sounds/click.wav");
+    defer rl.unloadSound(clickSound);
+    const bloopSound = try rl.loadSound("resources/sounds/bloop.wav");
+    defer rl.unloadSound(bloopSound);
+    const keyboardSound = try rl.loadSound("resources/sounds/keyboard.wav");
+    defer rl.unloadSound(keyboardSound);
+    soundArray[0] = bloopSound;
+    for (1..soundArray.len) |i| {
+        soundArray[i] = rl.loadSoundAlias(soundArray[0]);
+    }
 
     //--------------------PLAY BUTTONS------------------------------
 
@@ -66,7 +81,6 @@ pub fn main() anyerror!void {
     defer rl.unloadTexture(resetButtonTexture);
     const backButtonTexture: rl.Texture2D = try rl.loadTexture("resources/images/back.png");
     defer rl.unloadTexture(backButtonTexture);
-    //TODO: Textures for buttons
     var startButton = Button{ .texture = startButtonTexture, .btnBounds = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
     var speedButton = Button{ .texture = speedButtonTexture, .btnBounds = rl.Rectangle{ .x = 50, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
     var resetButton = Button{ .texture = resetButtonTexture, .btnBounds = rl.Rectangle{ .x = 100, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
@@ -131,6 +145,7 @@ pub fn main() anyerror!void {
     var score_loaded = false;
     var score_saved = false;
     var rules_page: u8 = 1;
+    var current_sound: u8 = 0;
 
     //--------------------------------------------------------------------------------------
 
@@ -191,6 +206,7 @@ pub fn main() anyerror!void {
                     }
                     if (rl.isMouseButtonReleased(.left)) {
                         speedButton.setBtnAction(true);
+                        rl.playSound(clickSound);
                     }
                 } else if (rl.checkCollisionPointRec(mousePoint, resetButton.btnBounds)) {
                     if (rl.isMouseButtonDown(.left)) {
@@ -200,6 +216,7 @@ pub fn main() anyerror!void {
                     }
                     if (rl.isMouseButtonReleased(.left)) {
                         resetButton.setBtnAction(true);
+                        rl.playSound(clickSound);
                     }
                 } else if (rl.checkCollisionPointRec(mousePoint, backButton.btnBounds)) {
                     if (rl.isMouseButtonDown(.left)) {
@@ -209,6 +226,7 @@ pub fn main() anyerror!void {
                     }
                     if (rl.isMouseButtonReleased(.left)) {
                         backButton.setBtnAction(true);
+                        rl.playSound(clickSound);
                     }
                 } else if (gameState == .play) {
                     if (rl.checkCollisionPointRec(mousePoint, startButton.btnBounds)) {
@@ -219,6 +237,7 @@ pub fn main() anyerror!void {
                         }
                         if (rl.isMouseButtonReleased(.left)) {
                             startButton.setBtnAction(true);
+                            rl.playSound(clickSound);
                         }
                     } else if (rl.isMouseButtonDown(.left)) {
                         for (0..COLUMNS) |i| {
@@ -229,6 +248,11 @@ pub fn main() anyerror!void {
                                         if (index != last_index_updated and (population < MAX_INIIAL_POPULATION or (population == MAX_INIIAL_POPULATION and board[i + j * COLUMNS]))) {
                                             board[i + j * COLUMNS] = !board[i + j * COLUMNS];
                                             last_index_updated = index;
+                                            rl.playSound(soundArray[current_sound]);
+                                            current_sound += 1;
+                                            if (current_sound >= MAX_SOUNDS) {
+                                                current_sound = 0;
+                                            }
                                         }
                                     }
                                 }
@@ -284,6 +308,7 @@ pub fn main() anyerror!void {
                         const keyInt: c_int = @intFromEnum(key);
                         if ((keyInt >= 32) and (keyInt <= 125) and (letter_count < player_name.len)) {
                             player_name[letter_count] = @intCast(keyInt);
+                            rl.playSound(keyboardSound);
                             letter_count += 1;
                         }
                     }
@@ -293,10 +318,12 @@ pub fn main() anyerror!void {
                             letter_count = 0;
                         } else {
                             letter_count -= 1;
+                            rl.playSound(keyboardSound);
                         }
                         player_name[letter_count] = 0;
                     }
                     if (rl.isKeyPressed(.enter) and !score_saved and player_name[0] != '\x00') {
+                        rl.playSound(keyboardSound);
                         gameState = .play;
                         resetButton.setBtnAction(true);
                         std.mem.copyForwards(u8, &data, rl.loadFileData(highscores_file) catch &data);
@@ -329,6 +356,7 @@ pub fn main() anyerror!void {
 
                         if (rl.isMouseButtonReleased(rl.MouseButton.left)) {
                             menuButtons[index].setBtnAction(true);
+                            rl.playSound(clickSound);
                         }
                     } else {
                         menuButtons[index].setBtnState(ButtonState.normal);
