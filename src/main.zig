@@ -13,13 +13,14 @@ const max_input_chars = 10;
 const ButtonType = enum {
     play,
     scores,
+    rules,
     exit,
     start,
     speed,
 };
 
 const ButtonState = enum(u8) { normal, hover, pressed };
-const GameState = enum { menu, scores, end, play, iterate };
+const GameState = enum { menu, scores, end, play, iterate, rules };
 const GameSpeed = enum(u8) { slow = 1, normal = 2, fast = 4, max = 8 };
 
 const Button = struct {
@@ -41,23 +42,35 @@ pub fn main() anyerror!void {
     // Initialization
     //--------------------------------------------------------------------------------------
     const screenWidth = 800;
-    const screenHeight = 450;
+    const screenHeight = 800;
     var gameState = GameState.menu;
     var gameSpeed = GameSpeed.normal;
     var exitWindow = false;
+    const codiColor = rl.Color{ .r = 163, .g = 237, .b = 0, .a = 255 };
 
     rl.initWindow(screenWidth, screenHeight, "Game of Codilife");
     defer rl.closeWindow(); // Close window and OpenGL context
+    //
+    const logoMenuTexture: rl.Texture2D = try rl.loadTexture("images/logo-big.png");
+    defer rl.unloadTexture(logoMenuTexture);
+    const examplesTexture: rl.Texture2D = try rl.loadTexture("images/examples.png");
+    defer rl.unloadTexture(examplesTexture);
 
     //--------------------PLAY BUTTONS------------------------------
 
     const startButtonTexture: rl.Texture2D = try rl.loadTexture("images/start.png");
     defer rl.unloadTexture(startButtonTexture);
+    const speedButtonTexture: rl.Texture2D = try rl.loadTexture("images/speed.png");
+    defer rl.unloadTexture(speedButtonTexture);
+    const resetButtonTexture: rl.Texture2D = try rl.loadTexture("images/reset.png");
+    defer rl.unloadTexture(resetButtonTexture);
+    const backButtonTexture: rl.Texture2D = try rl.loadTexture("images/back.png");
+    defer rl.unloadTexture(backButtonTexture);
     //TODO: Textures for buttons
     var startButton = Button{ .texture = startButtonTexture, .btnBounds = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
-    var speedButton = Button{ .texture = startButtonTexture, .btnBounds = rl.Rectangle{ .x = 50, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
-    var resetButton = Button{ .texture = startButtonTexture, .btnBounds = rl.Rectangle{ .x = 100, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
-    var backButton = Button{ .texture = startButtonTexture, .btnBounds = rl.Rectangle{ .x = 150, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
+    var speedButton = Button{ .texture = speedButtonTexture, .btnBounds = rl.Rectangle{ .x = 50, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
+    var resetButton = Button{ .texture = resetButtonTexture, .btnBounds = rl.Rectangle{ .x = 100, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
+    var backButton = Button{ .texture = backButtonTexture, .btnBounds = rl.Rectangle{ .x = 150, .y = 0, .width = 50, .height = 50 }, .frameHeight = 50, .sourceRec = rl.Rectangle{ .x = 0, .y = 0, .width = 50, .height = 50 }, .btnType = ButtonType.start };
 
     const text_box = rl.Rectangle{
         .x = @as(f32, @floatFromInt(screenWidth)) / 2.0 - 155,
@@ -75,14 +88,16 @@ pub fn main() anyerror!void {
     defer rl.unloadTexture(scoresButton);
     const exitButton: rl.Texture2D = try rl.loadTexture("images/exit.png");
     defer rl.unloadTexture(exitButton);
+    const rulesButton: rl.Texture2D = try rl.loadTexture("images/rules.png");
+    defer rl.unloadTexture(rulesButton);
 
-    const menuButtonsTextures = [3]rl.Texture2D{ playButton, scoresButton, exitButton };
-    const menuButtonsTypes = [3]ButtonType{ ButtonType.play, ButtonType.scores, ButtonType.exit };
-    var menuButtons: [3]Button = undefined;
+    const menuButtonsTextures = [_]rl.Texture2D{ playButton, rulesButton, scoresButton, exitButton };
+    const menuButtonsTypes = [_]ButtonType{ .play, .rules, .scores, .exit };
+    var menuButtons: [menuButtonsTextures.len]Button = undefined;
     for (menuButtonsTextures, 0.., menuButtonsTypes) |button, index, buttonType| {
         const frameHeight = @as(f32, @floatFromInt(button.height)) / @as(f32, @floatFromInt(NUM_FRAMES));
         const sourceRec: rl.Rectangle = .{ .x = 0, .y = 0, .width = @as(f32, @floatFromInt(button.width)), .height = frameHeight };
-        const btnBounds: rl.Rectangle = .{ .x = @as(f32, @floatFromInt(screenWidth)) / 2.0 - @as(f32, @floatFromInt(button.width)) / 2.0, .y = @as(f32, @floatFromInt(screenHeight)) / 2.0 - @as(f32, @floatFromInt(@as(i32, @intCast(menuButtons.len)) * button.height)) / 4.0 + @as(f32, @floatFromInt(@as(i32, @intCast(index)) * button.height)) / 2.0, .width = @as(f32, @floatFromInt(button.width)), .height = frameHeight };
+        const btnBounds: rl.Rectangle = .{ .x = @as(f32, @floatFromInt(screenWidth)) / 2.0 - @as(f32, @floatFromInt(button.width)) / 2.0, .y = @as(f32, @floatFromInt(screenHeight)) / 2.0 - @as(f32, @floatFromInt(@as(i32, @intCast(menuButtons.len)) * button.height)) / 5.0 + @as(f32, @floatFromInt(@as(i32, @intCast(index)) * button.height)) / 2.0, .width = @as(f32, @floatFromInt(button.width)), .height = frameHeight };
 
         menuButtons[index] = Button{ .texture = button, .btnBounds = btnBounds, .frameHeight = frameHeight, .sourceRec = sourceRec, .btnType = buttonType };
     }
@@ -105,7 +120,7 @@ pub fn main() anyerror!void {
     var board: [COLUMNS * ROWS]bool = @splat(false);
 
     rl.setTargetFPS(FPS); // Set our game to run at 60 frames-per-second
-    var frameCounter: u32 = 0;
+    var frameCounter: u8 = 0;
     var iteration: u32 = 0;
     var population: usize = 0;
     var player_name: [max_input_chars:0]u8 = @splat(0);
@@ -115,6 +130,7 @@ pub fn main() anyerror!void {
     var data: [number_of_highscores * max_input_chars + number_of_highscores * @sizeOf(usize)]u8 = @splat(0);
     var score_loaded = false;
     var score_saved = false;
+    var rules_page: u8 = 1;
 
     //--------------------------------------------------------------------------------------
 
@@ -126,6 +142,9 @@ pub fn main() anyerror!void {
         switch (gameState) {
             .play, .end, .iterate => {
                 frameCounter += 1;
+                if (frameCounter > 254) {
+                    frameCounter = 0;
+                }
 
                 // Translate based on mouse right click
                 if (rl.isMouseButtonDown(.right)) {
@@ -286,11 +305,9 @@ pub fn main() anyerror!void {
                         @memcpy(&current_player_name, &player_name);
                         std.mem.copyForwards(u8, &data, rl.loadFileData(highscores_file) catch &data);
                         for (0..number_of_highscores) |index| {
-                            std.debug.print("index: {d}\n", .{index});
                             const result = std.mem.readInt(usize, data[index * @sizeOf(usize) + max_input_chars * index ..][0..@sizeOf(usize)], .native);
                             @memcpy(&tmp_player_name, data[index * @sizeOf(usize) + max_input_chars * index + @sizeOf(usize) ..][0..max_input_chars]);
                             if (final_population > result) {
-                                std.debug.print("save: {d}\n", .{final_population});
                                 std.mem.writeInt(usize, data[index * @sizeOf(usize) + max_input_chars * index ..][0..@sizeOf(usize)], final_population, .native);
                                 @memcpy(data[index * @sizeOf(usize) + max_input_chars * index + @sizeOf(usize) ..][0..max_input_chars], &current_player_name);
                                 final_population = result;
@@ -325,20 +342,32 @@ pub fn main() anyerror!void {
                 for (0..menuButtons.len) |index| {
                     if (menuButtons[index].btnAction) {
                         switch (menuButtons[index].btnType) {
-                            ButtonType.play => {
+                            .play => {
                                 gameState = .play;
                             },
-                            ButtonType.scores => {
+                            .scores => {
                                 gameState = .scores;
                             },
-                            ButtonType.exit => {
+                            .exit => {
                                 exitWindow = true;
+                            },
+                            .rules => {
+                                gameState = .rules;
                             },
                             .speed, .start => {},
                         }
                         menuButtons[index].setBtnAction(false);
                     }
                     menuButtons[index].sourceRec.y = @intFromEnum(menuButtons[index].btnState) * menuButtons[index].frameHeight;
+                }
+            },
+            .rules => {
+                if (rl.isMouseButtonReleased(rl.MouseButton.left)) {
+                    rules_page += 1;
+                    if (rules_page > 3) {
+                        gameState = .menu;
+                        rules_page = 1;
+                    }
                 }
             },
             .scores => {
@@ -358,7 +387,8 @@ pub fn main() anyerror!void {
         rl.beginDrawing();
         defer rl.endDrawing();
 
-        rl.clearBackground(.white);
+        const backgroudColor = rl.Color{ .r = 0, .g = 131, .b = 148, .a = 0 };
+        rl.clearBackground(backgroudColor);
 
         switch (gameState) {
             .play, .end, .iterate => {
@@ -373,7 +403,7 @@ pub fn main() anyerror!void {
                 rl.drawTextureRec(resetButton.texture, resetButton.sourceRec, rl.Vector2{ .x = resetButton.btnBounds.x, .y = resetButton.btnBounds.y }, .white);
                 rl.drawTextureRec(backButton.texture, backButton.sourceRec, rl.Vector2{ .x = backButton.btnBounds.x, .y = backButton.btnBounds.y }, .white);
                 if (gameState == .end) {
-                    rl.drawText(rl.textFormat("Your score is %d", .{population}), (screenWidth / 2) - 250, screenHeight / 2 - 130, 60, .lime);
+                    rl.drawText(rl.textFormat("Your score is %d", .{population}), (screenWidth / 2) - 250, screenHeight / 2 - 130, 60, .green);
                     rl.drawRectangleRec(text_box, .light_gray);
                     rl.drawRectangleLines(
                         @intFromFloat(text_box.x),
@@ -391,21 +421,58 @@ pub fn main() anyerror!void {
                         }
                     }
                 } else {
-                    rl.drawText(rl.textFormat("Iteration: %d   Population %d  Speed %d", .{ iteration, population, @intFromEnum(gameSpeed) }), 20, 50, 20, .dark_gray);
+                    rl.drawText(rl.textFormat("Iteration: %d   Population %d  Speed %d", .{ iteration, population, @intFromEnum(gameSpeed) }), 10, 70, 30, codiColor);
                 }
             },
             .menu => {
+                rl.drawTextureRec(logoMenuTexture, rl.Rectangle{ .x = 0, .y = 0, .width = @as(f32, @floatFromInt(logoMenuTexture.width)), .height = @as(f32, @floatFromInt(logoMenuTexture.height)) }, rl.Vector2{ .x = screenWidth / 4, .y = 70 }, .white);
                 for (menuButtons) |button| {
                     rl.drawTextureRec(button.texture, button.sourceRec, rl.Vector2{ .x = button.btnBounds.x, .y = button.btnBounds.y }, .white);
                 }
             },
+            .rules => {
+                const fontSize = 43;
+                const fontSize2 = 30;
+                const fontColor = codiColor;
+                switch (rules_page) {
+                    1 => {
+                        rl.drawText("You have 100 limes available.", 5, 250, fontSize, fontColor);
+                        rl.drawText("Arrange them so that after 100", 5, 300, fontSize, fontColor);
+                        rl.drawText("iterations, the lime population is", 5, 350, fontSize, fontColor);
+                        rl.drawText("as large as possible.", 5, 400, fontSize, fontColor);
+                        rl.drawText("You don't have to use them all.", 5, 450, fontSize, fontColor);
+                        rl.drawText("The rules of the Game of Life apply.", 5, 500, fontSize, fontColor);
+                    },
+                    2 => {
+                        rl.drawText("Controls", 5, 300, fontSize, fontColor);
+                        rl.drawText("Mouse left button to set initial seed", 5, 350, fontSize, fontColor);
+                        rl.drawText("Mouse right button drag to move", 5, 400, fontSize, fontColor);
+                        rl.drawText("Scroll to zoom", 5, 450, fontSize, fontColor);
+                    },
+                    3 => {
+                        rl.drawText("Game of Life Rules", 5, 50, fontSize, fontColor);
+                        rl.drawText("For a space that is populated:", 5, 100, fontSize, fontColor);
+                        rl.drawText("Each cell with one or", 5, 170, fontSize2, fontColor);
+                        rl.drawText("no neighbors dies,", 5, 220, fontSize2, fontColor);
+                        rl.drawText("as if by solitude.", 5, 270, fontSize2, fontColor);
+                        rl.drawText("Each cell with four", 5, 330, fontSize2, fontColor);
+                        rl.drawText("or more neighbors dies,", 5, 380, fontSize2, fontColor);
+                        rl.drawText("as if by overpopulation.", 5, 430, fontSize2, fontColor);
+                        rl.drawText("Each cell with two or three", 5, 500, fontSize2, fontColor);
+                        rl.drawText("neighbors survives.", 5, 550, fontSize2, fontColor);
+                        rl.drawText("For a space that is unpopulated:", 5, 610, fontSize, fontColor);
+                        rl.drawText("Each cell with three", 5, 670, fontSize2, fontColor);
+                        rl.drawText("neighbors becomes populated.", 5, 720, fontSize2, fontColor);
+                        rl.drawTextureRec(examplesTexture, rl.Rectangle{ .x = 0, .y = 0, .width = @as(f32, @floatFromInt(examplesTexture.width)), .height = @as(f32, @floatFromInt(examplesTexture.height)) }, rl.Vector2{ .x = screenWidth / 4 + 270, .y = 170 }, .white);
+                    },
+                    else => {},
+                }
+            },
             .scores => {
                 const fontSize = 40;
-                rl.clearBackground(.blue);
-                rl.drawText("HIGHSCORES", @as(f32, @floatFromInt(screenWidth)) / 2 - 60 * 3, screenHeight / 4, fontSize, rl.Color.black);
+                rl.drawText("HIGHSCORES", @as(f32, @floatFromInt(screenWidth)) / 2 - 60 * 3, screenHeight / 4 - 50, fontSize, codiColor);
                 for (0..number_of_highscores) |index| {
                     const result = std.mem.readInt(usize, data[index * @sizeOf(usize) + max_input_chars * index ..][0..@sizeOf(usize)], .native);
-                    std.debug.print("result : {d}\n", .{result});
                     var name: [max_input_chars + 1]u8 = @splat(0);
                     @memcpy(name[0..max_input_chars], data[index * @sizeOf(usize) + max_input_chars * index + @sizeOf(usize) ..][0..max_input_chars]);
                     var text: [:0]const u8 = undefined;
@@ -417,7 +484,7 @@ pub fn main() anyerror!void {
                             text = rl.textFormat("%d. %s - %d", .{ index + 1, name[0..], result });
                         },
                     }
-                    rl.drawText(text, @as(f32, @floatFromInt(screenWidth)) / 2 - 60 * 3, screenHeight / 4 + @as(i32, @intCast((index + 1) * 30)), fontSize, rl.Color.black);
+                    rl.drawText(text, @as(f32, @floatFromInt(screenWidth)) / 2 - 60 * 3, screenHeight / 4 - 50 + @as(i32, @intCast((index + 1) * 40)), fontSize, codiColor);
                 }
             },
         }
